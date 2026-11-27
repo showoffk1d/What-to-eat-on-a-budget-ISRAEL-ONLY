@@ -341,7 +341,7 @@ ru:{ title:'Умная корзина', sub:'Меню и список покуп
  protein_s:'белок ≈', lock_hint:'Закрепить — останется при перегенерации', cover:'Бюджета хватает на {c} из {t} приёмов пищи — вот что можно собрать.',
  err_budget:'Бюджета не хватает даже на самый простой вариант. Минимум ≈ {m} ₪.', err_none:'Под ваши ограничения и технику не нашлось рецептов. Ослабьте фильтры или добавьте технику.',
  steps_note:'', manual:'Выделите текст и скопируйте', close:'Закрыть', via:'через', prices:'Цены ориентировочные (Shufersal, Rami Levy, Victory, Yohananof, AM:PM) — проверяйте на полке.',
- kcal:'ккал', g:'г', kg:'кг', pcs:'шт', list_title:'Список покупок', menu_title:'Меню', stub:'Для LLM-режима задайте LLM_CONFIG в коде (endpoint/apiKey) — приложение отправит параметры и получит план.' },
+ donate:'Поддержать проект', kcal:'ккал', g:'г', kg:'кг', pcs:'шт', list_title:'Список покупок', menu_title:'Меню', stub:'Для LLM-режима задайте LLM_CONFIG в коде (endpoint/apiKey) — приложение отправит параметры и получит план.' },
 he:{ title:'מה אוכלים בתקציב', sub:'זורקים תקציב, מקבלים סל ותפריט. בלי בלגן.', m_b:'🌅 ארוחת בוקר', m_m:'🍽 צהריים / ערב', budget:'תקציב (₪)', period:'לכמה זמן',
  p_meal:'ארוחה אחת', p_day:'יום', p_2days:'יומיים', p_3days:'3 ימים', p_week:'שבוע', people:'מספר אנשים', store:'רשת (מחירים)',
  have:'מה כבר יש בבית', have_ph:'ביצים, אורז, פסטה…', add:'הוספה', basics:'יש שמן, מלח ותבלינים',
@@ -356,7 +356,7 @@ he:{ title:'מה אוכלים בתקציב', sub:'זורקים תקציב, מק�
  protein_s:'חלבון ≈', lock_hint:'נעל — יישאר בייצור מחדש', cover:'התקציב מספיק ל־{c} מתוך {t} ארוחות — הנה מה שאפשר להרכיב.',
  err_budget:'התקציב לא מספיק אפילו לאפשרות הפשוטה ביותר. מינימום ≈ {m} ₪.', err_none:'לא נמצאו מתכונים מתאימים להגבלות ולציוד. הקלו על הסינון או הוסיפו ציוד.',
  steps_note:'המתכונים כרגע ברוסית.', manual:'סמנו והעתיקו את הטקסט', close:'סגירה', via:'ברשת', prices:'המחירים משוערים (שופרסל, רמי לוי, ויקטורי, יוחננוף, AM:PM) — כדאי לבדוק על המדף.',
- kcal:'קל׳', g:'ג׳', kg:'ק״ג', pcs:'יח׳', list_title:'רשימת קניות', menu_title:'תפריט', stub:'למצב LLM הגדירו LLM_CONFIG בקוד (endpoint/apiKey).' },
+ donate:'תמיכה בפרויקט', kcal:'קל׳', g:'ג׳', kg:'ק״ג', pcs:'יח׳', list_title:'רשימת קניות', menu_title:'תפריט', stub:'למצב LLM הגדירו LLM_CONFIG בקוד (endpoint/apiKey).' },
 en:{ title:'What to eat on a budget', sub:'Drop your budget, get a cart + menu. No cap.', m_b:'🌅 Breakfast', m_m:'🍽 Lunch / dinner', budget:'Budget (₪)', period:'For how long',
  p_meal:'1 meal', p_day:'1 day', p_2days:'2 days', p_3days:'3 days', p_week:'Week', people:'People', store:'Store (prices)',
  have:'Already at home', have_ph:'eggs, rice, pasta…', add:'Add', basics:'I have oil, salt & spices',
@@ -371,7 +371,7 @@ en:{ title:'What to eat on a budget', sub:'Drop your budget, get a cart + menu. 
  protein_s:'protein ≈', lock_hint:'Lock — stays when regenerating', cover:'Budget covers {c} of {t} meals — here is what you can get.',
  err_budget:'Budget is not enough even for the simplest option. Minimum ≈ {m} ₪.', err_none:'No recipes match your restrictions and equipment. Relax filters or add equipment.',
  steps_note:'Recipe steps are currently in Russian.', manual:'Select the text and copy it', close:'Close', via:'at', prices:'Prices are approximate (Shufersal, Rami Levy, Victory, Yohananof, AM:PM) — check on the shelf.',
- kcal:'kcal', g:'g', kg:'kg', pcs:'pcs', list_title:'Shopping list', menu_title:'Menu', stub:'For LLM mode set LLM_CONFIG in the code (endpoint/apiKey).' },
+ donate:'Support the project', kcal:'kcal', g:'g', kg:'kg', pcs:'pcs', list_title:'Shopping list', menu_title:'Menu', stub:'For LLM mode set LLM_CONFIG in the code (endpoint/apiKey).' },
 };
 const EXAMPLE = { budget:80, period:'2days', people:1, store:'shufersal', have:['рис','яйца'], basics:true, equip:['airfryer'],
   allergies:['lactose'], custom:'', diet:[], styles:[], quick:false, protein:false, dislikes:'' };
@@ -446,7 +446,8 @@ function App(){
   return html`<div dir=${lang==='he'?'rtl':'ltr'} class="min-h-screen bg-[#fff4d6] text-black font-body dots">
   <div class="max-w-2xl mx-auto px-4 pb-28 pt-5">
     <header class="flex items-start justify-between gap-3 mb-4">
-      <div><h1 class="font-head text-2xl sm:text-3xl font-black leading-tight">🛒 ${T.title}</h1><p class="text-sm font-medium mt-1">${T.sub}</p></div>
+      <div><h1 class="font-head text-2xl sm:text-3xl font-black leading-tight">🛒 ${T.title}</h1><p class="text-sm font-medium mt-1">${T.sub}</p>
+        <a href="https://www.donationalerts.com/r/showoffkid" target="_blank" rel="noopener noreferrer" class="inline-block mt-2 px-3 py-1 rounded-full border-2 border-black bg-[#ff7a2f] text-xs font-bold shadow-[2px_2px_0_0_#000] active:translate-y-0.5">☕ ${T.donate}</a></div>
       <div class="flex gap-1 shrink-0">${['ru','he','en'].map(l=>html`<button key=${l} onClick=${()=>setLang(l)}
         class=${'px-2.5 py-1 rounded-lg text-xs font-bold border-2 '+(lang===l?'bg-black text-[#c6ff3d] border-black':'bg-white text-black border-black')}>${l.toUpperCase()}</button>`)}</div>
     </header>
@@ -552,6 +553,14 @@ function App(){
       `}
     </div>
     <footer class="mt-8 text-xs text-stone-500 space-y-1"><p>${T.prices}</p><p>${T.stub}</p></footer>
+    <div class="mt-6 pt-4 border-t-2 border-black flex flex-wrap items-center justify-between gap-3">
+      <p class="text-sm font-bold">© 2026 @showoffk1d</p>
+      <div class="flex flex-wrap gap-2">
+        <a href="https://www.donationalerts.com/r/showoffkid" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-full border-2 border-black bg-[#ff7a2f] text-sm font-bold shadow-[2px_2px_0_0_#000]">☕ ${T.donate}</a>
+        <a href="https://www.tiktok.com/@showofffk1d" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-full border-2 border-black bg-[#c6ff3d] text-sm font-bold shadow-[2px_2px_0_0_#000]">🎵 TikTok</a>
+        <a href="https://www.instagram.com/showoffk1d" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-full border-2 border-black bg-[#ff8fd0] text-sm font-bold shadow-[2px_2px_0_0_#000]">📸 Instagram</a>
+      </div>
+    </div>
   </div>
   ${manual && html`<div class="fixed inset-0 z-20 bg-black/40 flex items-center justify-center p-4"><div class="bg-white rounded-2xl p-4 w-full max-w-md">
     <p class="text-sm mb-2">${T.manual}</p><textarea readOnly class="w-full h-48 border rounded-xl p-2 text-sm" onFocus=${e=>e.target.select()} value=${manual}></textarea>
