@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Умная корзина — меню и покупки под бюджет</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/htm@3.1.1/dist/htm.umd.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;800;900&family=Rubik:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>.font-head{font-family:'Unbounded','Rubik',sans-serif}.font-body{font-family:'Rubik',system-ui,sans-serif}
+.dots{background-image:radial-gradient(#00000022 1.2px,transparent 1.2px);background-size:18px 18px}</style>
+</head>
+<body class="antialiased"><div id="root"></div>
+<script>
+/* ===== ENGINE: база продуктов, рецепты, генератор ===== */
+const STORES = {
+  shufersal: { n: 'Shufersal', m: 1 },
+  ramilevy: { n: 'Rami Levy', m: 0.9 },
+  victory: { n: 'Victory', m: 0.98 },
+  yohananof: { n: 'Yohananof', m: 1.0 },
+  ampm: { n: 'AM:PM', m: 1.2 },
+};
+const PERIODS = {
+  meal: { meals: 1, k: 2 },
+  day: { meals: 3, k: 3 },
+  '2days': { meals: 6, k: 3 },
+  '3days': { meals: 9, k: 3 },
+  week: { meals: 21, k: 4 },
+};
+// id, ru, he, en, pack(g), price(₪/pack), type, protein/100g, allergens, keywords, piece(g)
+const PRODUCTS = [
+  ['chicken_breast','Куриное филе','חזה עוף','Chicken breast',500,20,'meat',23,[],['куриц','курин','филе','chicken','עוף','грудк']],
+  ['chicken_thighs','Куриные бёдра','שוקי עוף','Chicken thighs',1000,32,'meat',18,[],['куриц','курин','бедр','chicken','עוף','שוק']],
+  ['schnitzel','Шницель куриный (заморож.)','שניצל עוף קפוא','Frozen chicken schnitzel',800,27,'meat',14,['gluten','eggs'],['шницел','schnitzel','שניצל','куриц','курин','chicken','עוף']],
+  ['beef','Говяжий фарш','בשר בקר טחון','Ground beef',500,33,'meat',19,[],['говя','фарш','beef','בקר','мясо']],
+  ['tuna','Тунец в банке','טונה בשימורים','Canned tuna',160,9,'fish',25,['fish'],['тунец','тунц','tuna','טונה','рыб','fish']],
+  ['eggs','Яйца (12 шт)','ביצים (12)','Eggs (12)',720,14.2,'egg',13,['eggs'],['яйц','яиц','egg','ביצ'],60],
+  ['cottage','Коттедж 5%','קוטג׳ 5%','Cottage cheese 5%',250,6.3,'dairy',11,['lactose'],['коттедж','творог','cottage','קוטג','молоч']],
+  ['labane','Лабане','לבנה','Labneh',250,8.5,'dairy',6,['lactose'],['лабане','лабне','labne','לבנה','молоч']],
+  ['white_cheese','Белый сыр 5%','גבינה לבנה 5%','White cheese 5%',250,7.5,'dairy',9,['lactose'],['белый сыр','бульгар','сыр','cheese','גבינה','молоч']],
+  ['yogurt','Йогурт натуральный','יוגורט טבעי','Plain yogurt',500,6.5,'dairy',4,['lactose'],['йогурт','yogurt','יוגורט','молоч']],
+  ['yellow_cheese','Жёлтый сыр','גבינה צהובה','Yellow cheese',200,15,'dairy',25,['lactose'],['жёлтый','желтый','сыр','cheese','גבינה','молоч']],
+  ['tofu','Тофу','טופו','Tofu',300,12.5,'plant',12,[],['тофу','tofu','טופו']],
+  ['chickpeas','Нут консервированный','גרגירי חומוס משומרים','Canned chickpeas',400,6,'plant',8,[],['нут','chickpea','גרגיר']],
+  ['lentils','Чечевица','עדשים','Lentils',500,8.5,'plant',24,[],['чечев','lentil','עדש']],
+  ['hummus','Хумус готовый','חומוס מוכן','Ready hummus',400,13,'plant',8,[],['хумус','hummus','חומוס']],
+  ['tahini','Тхина','טחינה','Tahini',500,22,'plant',17,[],['тхина','тахин','tahini','טחינה','кунжут']],
+  ['peanut','Арахисовая паста','חמאת בוטנים','Peanut butter',340,16,'plant',25,['nuts'],['арахис','peanut','בוטנ','орех','nut']],
+  ['rice','Рис','אורז','Rice',1000,12,'plant',7,[],['рис','rice','אורז']],
+  ['pasta','Макароны','פסטה','Pasta',500,7,'plant',12,['gluten'],['макарон','спагет','pasta','פסטה']],
+  ['pita','Пита (6 шт)','פיתות (6)','Pita (6 pcs)',390,9,'plant',9,['gluten'],['пита','питы','pita','פית'],65],
+  ['couscous','Кускус','קוסקוס','Couscous',500,8,'plant',13,['gluten'],['кускус','couscous','קוסקוס']],
+  ['bulgur','Булгур','בורגול','Bulgur',500,7,'plant',12,['gluten'],['булгур','bulgur','בורגול']],
+  ['potato','Картофель','תפוחי אדמה','Potatoes',1000,6.5,'plant',2,[],['картоф','картош','potato','תפוח אדמה','תפוחי אדמה']],
+  ['sweet_potato','Батат','בטטה','Sweet potato',1000,10,'plant',2,[],['батат','sweet potato','בטטה']],
+  ['bread','Хлеб нарезной','לחם פרוס','Sliced bread',750,10,'plant',9,['gluten'],['хлеб','bread','לחם','тост']],
+  ['tomato','Помидоры','עגבניות','Tomatoes',500,4.5,'plant',1,[],['помидор','томат','tomato','עגבני']],
+  ['cucumber','Огурцы','מלפפונים','Cucumbers',500,4.5,'plant',1,[],['огур','cucumber','מלפפון']],
+  ['onion','Лук','בצל','Onions',500,3,'plant',1,[],['лук','onion','בצל']],
+  ['carrot','Морковь','גזר','Carrots',500,3,'plant',1,[],['морков','carrot','גזר']],
+  ['pepper','Болгарский перец','פלפל','Bell pepper',500,8,'plant',1,[],['перец','перц','pepper','פלפל']],
+  ['zucchini','Цуккини','קישואים','Zucchini',500,5,'plant',1,[],['цукин','кабач','zucchini','קישוא']],
+  ['broccoli','Брокколи','ברוקולי','Broccoli',400,9,'plant',3,[],['брокк','broccoli','ברוקולי']],
+  ['cabbage','Капуста','כרוב','Cabbage',1000,5,'plant',1,[],['капуст','cabbage','כרוב']],
+  ['herbs','Зелень (петрушка/кинза)','עשבי תיבול','Fresh herbs',100,4.5,'plant',3,[],['зелен','петруш','кинз','укроп','herb','parsley','פטרוזיליה','כוסברה']],
+  ['lemon','Лимон','לימון','Lemon',250,4,'plant',1,[],['лимон','lemon','לימון']],
+  ['garlic','Чеснок','שום','Garlic',100,4,'plant',6,[],['чеснок','garlic','שום']],
+  ['frozen','Овощная смесь (заморож.)','ירקות קפואים','Frozen veg mix',800,14,'plant',3,[],['замороженн','овощная смесь','frozen']],
+  ['banana','Бананы','בננות','Bananas',500,5,'plant',1,[],['банан','banana','בננה']],
+  ['passata','Томатная пассата','פסטת עגבניות','Passata',500,7,'plant',1,[],['пассат','томатный соус','passata','רוטב עגבני']],
+  ['soy','Соевый соус','רוטב סויה','Soy sauce',150,9,'plant',8,['gluten'],['соев','soy','סויה']],
+  ['harissa','Харисса / острая паста','חריסה','Harissa',100,8,'plant',2,[],['харисс','harissa','шатта','острый соус']],
+  ['oil','Масло растительное','שמן','Cooking oil',900,12,'plant',0,[],['масло','oil','שמן']],
+  ['spices','Специи (смесь)','תבלינים','Spice mix',50,7,'plant',0,[],['специ','приправ','соль','spice','תבלין']],
+].map(a => ({ id:a[0], ru:a[1], he:a[2], en:a[3], pack:a[4], price:a[5], type:a[6], p:a[7], al:a[8], kw:a[9], piece:a[10] }));
+const BREAKFAST = ['shakshuka','omelette','egg_toast','smoothie','pb_pita'];
+const KCAL = {chicken_breast:120,chicken_thighs:200,schnitzel:250,beef:250,tuna:130,eggs:145,cottage:95,labane:150,white_cheese:100,yogurt:60,yellow_cheese:330,tofu:120,chickpeas:120,lentils:350,hummus:250,tahini:600,peanut:600,rice:360,pasta:360,pita:270,couscous:360,bulgur:340,potato:77,sweet_potato:86,bread:265,tomato:18,cucumber:15,onion:40,carrot:41,pepper:30,zucchini:17,broccoli:34,cabbage:25,herbs:30,lemon:29,garlic:150,frozen:60,banana:89,passata:35,soy:60,harissa:80,oil:880,spices:250};
+function scaleItems(items, target){
+  const kc=its=>its.reduce((a,i)=>a+KCAL[i.pid]*i.g/100,0);
+  const fixed=items.filter(i=>i.pid==='oil'||i.pid==='spices'), var_=items.filter(i=>i.pid!=='oil'&&i.pid!=='spices');
+  const vk=kc(var_); if(!vk) return items;
+  const f=Math.max(0.5,Math.min(1.8,(target-kc(fixed))/vk));
+  return items.map(i=>(i.pid==='oil'||i.pid==='spices')?i:{pid:i.pid,g:Math.max(5,Math.round(i.g*f/5)*5)});
+}
+const PMAP = Object.fromEntries(PRODUCTS.map(p => [p.id, p]));
+
+const R = (id, ru, he, en, t, st, eq, ing, steps) => ({ id, n:{ ru, he, en }, t, st, eq, ing, steps });
+const RECIPES = [
+  R('airchicken','Курица с картофелем и овощами','עוף עם תפוחי אדמה וירקות','Chicken with potatoes & veggies',30,['home'],['airfryer','oven'],
+    [{p:['chicken_breast','chicken_thighs'],g:150},{p:['potato','sweet_potato'],g:200},{p:['pepper','zucchini','carrot'],g:80},{p:'oil',g:8},{p:'spices',g:3}],
+    { airfryer:['Нарежьте курицу кубиками, картофель — дольками, овощи — кусочками.','Смешайте с маслом и специями.','Аэрогриль 200°C: сначала картофель 10 мин, затем добавьте курицу и овощи ещё на 12–15 мин, перемешав на середине.'],
+      oven:['Разогрейте духовку до 200°C.','Выложите курицу, картофель и овощи на противень, добавьте масло и специи.','Запекайте 30–35 мин, перемешав один раз.'] }),
+  R('schnitzel_salad','Шницель/филе с овощным салатом','שניצל עם סלט ירקות','Schnitzel with fresh salad',20,['home'],['airfryer','oven','stove'],
+    [{p:['schnitzel','chicken_breast'],g:150},{p:'cucumber',g:100},{p:'tomato',g:100},{p:'lemon',g:10,opt:1},{p:'herbs',g:5,opt:1},{p:'oil',g:6},{p:'spices',g:2}],
+    { airfryer:['Шницель (или филе, натёртое маслом и специями) — в аэрогриль 190°C на 10–12 мин, перевернув на середине.','Нарежьте огурцы и помидоры, добавьте зелень, лимон и масло.'],
+      oven:['Духовка 200°C: шницель/филе 18–20 мин, перевернув один раз.','Нарежьте салат, заправьте маслом и лимоном.'],
+      stove:['Обжарьте шницель/филе на сковороде с маслом по 4–5 мин с каждой стороны.','Нарежьте салат, заправьте маслом и лимоном.'] }),
+  R('tuna_rice','Рис с тунцом и овощами','אורז עם טונה וירקות','Rice with tuna & veggies',25,['home'],['stove','multicooker','microwave'],
+    [{p:'rice',g:70},{p:['tuna','chickpeas'],g:80},{p:['frozen','carrot','pepper'],g:80},{p:'oil',g:5},{p:'spices',g:3}],
+    { stove:['Рис промойте и варите 12–15 мин (вода 1:2).','За 5 мин до конца добавьте овощи.','Смешайте с тунцом (нутом), маслом и специями.'],
+      multicooker:['Засыпьте рис и овощи, залейте водой 1:1,5, включите «Рис/Крупы».','Когда готово, добавьте тунец (нут), масло и специи, перемешайте.'],
+      microwave:['Рис с водой 1:2 под крышкой: 12 мин при 800 Вт, оставьте на 5 мин.','Добавьте овощи, тунец (нут), масло и специи; прогрейте 2 мин.'] }),
+  R('shakshuka','Шакшука','שקשוקה','Shakshuka',20,['spicy','med','quick'],['stove','oven','airfryer'],
+    [{p:'eggs',g:120},{p:'passata',g:150},{p:'onion',g:40,opt:1},{p:'pepper',g:60,opt:1},{p:'harissa',g:5,opt:1},{p:'pita',g:65,opt:1},{p:'oil',g:8},{p:'spices',g:3}],
+    { stove:['Обжарьте лук и перец на масле 4 мин.','Добавьте пассату, специи (и харриссу), тушите 8 мин.','Сделайте ямки, вбейте яйца, накройте крышкой на 5–6 мин. Подайте с питой.'],
+      oven:['Смешайте пассату, нарезанные овощи, масло и специи в жаропрочной форме.','Запекайте при 200°C 10 мин, вбейте яйца, ещё 8–10 мин.'],
+      airfryer:['Смешайте пассату, овощи, масло и специи в жаропрочной форме/мисочке.','Аэрогриль 180°C — 8 мин, затем вбейте яйца и ещё 6–8 мин. Подайте с питой.'] }),
+  R('omelette','Омлет с овощами','חביתה עם ירקות','Veggie omelette',10,['quick','home'],['stove','microwave','airfryer'],
+    [{p:'eggs',g:120},{p:'tomato',g:60},{p:['cottage','white_cheese','yellow_cheese'],g:40,opt:1},{p:'herbs',g:5,opt:1},{p:'oil',g:5},{p:'spices',g:2}],
+    { stove:['Взбейте яйца со специями, добавьте нарезанные помидоры и зелень (и сыр).','Жарьте на масле под крышкой 4–5 мин на среднем огне.'],
+      microwave:['Взбейте яйца в большой кружке/миске с помидорами, зеленью, специями (и сыром).','Микроволновка 800 Вт: 1,5 мин, перемешайте, ещё 1–1,5 мин.'],
+      airfryer:['Взбейте яйца с овощами и специями, разлейте в силиконовые формочки или чашки.','Аэрогриль 170°C — 8–10 мин до плотной консистенции.'] }),
+  R('pita_hummus','Пита с хумусом, овощами и белком','פיתה עם חומוס, ירקות וחלבון','Pita with hummus, veggies & protein',10,['med','quick'],['none'],
+    [{p:'pita',g:130},{p:'hummus',g:80},{p:'cucumber',g:80},{p:'tomato',g:80},{p:['tuna','tofu','chickpeas'],g:70},{p:'spices',g:1}],
+    { none:['Разрежьте питу, намажьте хумусом.','Нарежьте овощи, добавьте тунец / кубики тофу / нут.','Сбрызните лимоном или маслом, посыпьте специями.'] }),
+  R('salad_bowl','Израильский салат с белком','סלט ישראלי עם חלבון','Israeli salad bowl with protein',10,['med','quick'],['none'],
+    [{p:'cucumber',g:150},{p:'tomato',g:150},{p:['cottage','white_cheese','tuna','chickpeas'],g:120},{p:'herbs',g:10,opt:1},{p:'lemon',g:10,opt:1},{p:'pita',g:65,opt:1},{p:'oil',g:8},{p:'spices',g:2}],
+    { none:['Мелко нарежьте огурцы и помидоры, добавьте зелень.','Заправьте маслом, лимоном и специями.','Добавьте коттедж / сыр / тунец / нут. Подайте с питой.'] }),
+  R('pasta_tomato','Паста в томатном соусе с белком','פסטה ברוטב עגבניות','Pasta in tomato sauce',20,['home','quick'],['stove','microwave'],
+    [{p:'pasta',g:90},{p:'passata',g:150},{p:['chicken_breast','tuna','chickpeas'],g:80},{p:'garlic',g:4,opt:1},{p:'oil',g:8},{p:'spices',g:3}],
+    { stove:['Отварите пасту 9–10 мин в подсоленной воде.','Обжарьте чеснок и белок (курицу кубиками), добавьте пассату и специи, тушите 8 мин.','Смешайте пасту с соусом.'],
+      microwave:['Паста в миске, вода на 2 см выше, 10–11 мин при 800 Вт, слейте воду.','В другой миске: пассата, специи, масло и белок (курица кубиками — 5 мин, тунец/нут — 2 мин).','Смешайте.'] }),
+  R('lentil_soup','Чечевичный суп','מרק עדשים','Lentil soup',35,['home'],['stove','multicooker'],
+    [{p:'lentils',g:70},{p:'carrot',g:60},{p:'potato',g:80},{p:'onion',g:40,opt:1},{p:'lemon',g:10,opt:1},{p:'oil',g:8},{p:'spices',g:4}],
+    { stove:['Обжарьте лук и морковь на масле 3 мин.','Добавьте промытую чечевицу, картофель кубиками, воду (около 400 мл на порцию) и специи.','Варите 25 мин, по желанию пюрируйте и добавьте лимон.'],
+      multicooker:['Положите все ингредиенты, залейте водой (около 400 мл на порцию).','Режим «Суп/Тушение» 40 мин. Добавьте лимон перед подачей.'] }),
+  R('hummus_home','Домашний хумус с питой','חומוס ביתי עם פיתה','Homemade hummus with pita',10,['med','quick'],['none'],
+    [{p:'chickpeas',g:150},{p:'tahini',g:20},{p:'lemon',g:10,opt:1},{p:'garlic',g:3,opt:1},{p:'pita',g:65},{p:'tomato',g:60},{p:'oil',g:5},{p:'spices',g:1}],
+    { none:['Слейте нут; разомните вилкой или взбейте блендером с тхиной, лимоном, чесноком и 2 ст. л. воды.','Выложите на тарелку, сбрызните маслом, посыпьте специями.','Подайте с питой и нарезанными помидорами.'] }),
+  R('couscous_chicken','Кускус с курицей и овощами','קוסקוס עם עוף וירקות','Couscous with chicken & veggies',25,['home','med'],['stove'],
+    [{p:['couscous','rice'],g:80},{p:['chicken_breast','chicken_thighs'],g:120},{p:['pepper','zucchini'],g:80},{p:'onion',g:30,opt:1},{p:'oil',g:8},{p:'spices',g:4}],
+    { stove:['Обжарьте курицу кубиками со специями 8 мин, добавьте овощи ещё на 5 мин.','Кускус залейте кипятком 1:1, накройте на 5 мин, разрыхлите вилкой (рис — варите 12 мин).','Смешайте и подайте.'] }),
+  R('kebab_potato','Кебаб из фарша с картофелем','קבב עם תפוחי אדמה','Beef kebab with potatoes',30,['home','spicy'],['airfryer','oven'],
+    [{p:'beef',g:120},{p:'potato',g:200},{p:['tomato','cucumber'],g:80},{p:'onion',g:30,opt:1},{p:'herbs',g:10,opt:1},{p:'oil',g:8},{p:'spices',g:4}],
+    { airfryer:['Смешайте фарш с луком, зеленью и специями, слепите колбаски.','Картофель — дольками с маслом: аэрогриль 200°C 10 мин.','Добавьте кебабы и готовьте ещё 10–12 мин. Подайте со свежими овощами.'],
+      oven:['Смешайте фарш с луком, зеленью, специями, слепите колбаски.','На противне — картофель с маслом и кебабы, 200°C 25–30 мин, один раз переверните.'] }),
+  R('kebab_bulgur','Кебаб из фарша с булгуром','קבב עם בורגול','Beef kebab with bulgur',30,['home','med'],['stove','multicooker'],
+    [{p:'beef',g:120},{p:['bulgur','rice'],g:70},{p:['cucumber','tomato'],g:80},{p:'onion',g:30,opt:1},{p:'herbs',g:10,opt:1},{p:'oil',g:6},{p:'spices',g:4}],
+    { stove:['Слепите кебабы из фарша с луком, зеленью и специями; жарьте на масле по 4–5 мин с каждой стороны.','Булгур/рис залейте кипятком 1:2 и варите 10–12 мин.','Подайте со свежими овощами.'],
+      multicooker:['Булгур/рис с водой 1:2 — режим «Крупы». Сверху на пару/в чаше — кебабы 20 мин.','Подайте со свежими овощами.'] }),
+  R('tofu_rice','Тофу с рисом и овощами (азиатский стиль)','טופו עם אורז וירקות','Asian tofu with rice & veggies',25,['asian','spicy'],['stove','multicooker'],
+    [{p:'tofu',g:150},{p:'rice',g:70},{p:['broccoli','cabbage','pepper','frozen'],g:120},{p:'soy',g:15},{p:'garlic',g:4,opt:1},{p:'harissa',g:5,opt:1},{p:'oil',g:8}],
+    { stove:['Рис варите 12–15 мин.','Обжарьте кубики тофу до корочки 6 мин, добавьте овощи, чеснок и соевый соус на 5 мин.','Подайте с рисом, по желанию с харриссой.'],
+      multicooker:['Рис с водой — режим «Рис». Овощи кладите сверху на пару на последние 10 мин.','Тофу обжарьте в режиме «Жарка» 6 мин с соевым соусом, смешайте.'] }),
+  R('tofu_air','Хрустящий тофу с овощами','טופו פריך עם ירקות','Crispy tofu with veggies',25,['asian'],['airfryer','oven'],
+    [{p:'tofu',g:150},{p:['broccoli','pepper','zucchini','frozen'],g:120},{p:['sweet_potato','potato'],g:150},{p:'soy',g:15},{p:'oil',g:5},{p:'spices',g:2}],
+    { airfryer:['Нарежьте тофу кубиками, смешайте с соевым соусом, маслом и специями.','Батат — кубиками: аэрогриль 200°C 10 мин.','Добавьте тофу и овощи, ещё 10–12 мин, встряхивая корзину.'],
+      oven:['Всё нарежьте, смешайте с соевым соусом, маслом и специями.','Запекайте при 210°C 25 мин, перемешав на середине.'] }),
+  R('chickpea_spicy','Острый нут с питой','חומוס חריף עם פיתה','Spicy roasted chickpeas with pita',20,['spicy','med','quick'],['airfryer','oven','stove'],
+    [{p:'chickpeas',g:150},{p:'harissa',g:10},{p:'pita',g:65},{p:['yogurt','labane'],g:50,opt:1},{p:'cucumber',g:80},{p:'oil',g:5},{p:'spices',g:2}],
+    { airfryer:['Слейте нут, обсушите, смешайте с харриссой, маслом и специями.','Аэрогриль 200°C — 12–14 мин, встряхивая.','Подайте с питой, огурцом и йогуртом/лабане.'],
+      oven:['Нут с харриссой, маслом и специями — на противень.','200°C 20–25 мин. Подайте с питой, огурцом и йогуртом/лабане.'],
+      stove:['Обжарьте нут с харриссой и специями на масле 8–10 мин.','Подайте с питой, огурцом и йогуртом/лабане.'] }),
+  R('stuffed_sweet','Фаршированный батат','בטטה ממולאת','Stuffed sweet potato',30,['home','med'],['airfryer','oven','microwave'],
+    [{p:'sweet_potato',g:250},{p:['cottage','tuna','chickpeas','white_cheese'],g:100},{p:'herbs',g:5,opt:1},{p:'oil',g:5},{p:'spices',g:2}],
+    { airfryer:['Проколите батат вилкой, натрите маслом.','Аэрогриль 200°C — 25 мин (переверните на середине).','Разрежьте, начините коттеджем/тунцом/нутом, посыпьте зеленью и специями.'],
+      oven:['Проколите батат, натрите маслом, запекайте при 200°C 40 мин.','Разрежьте, начините, посыпьте зеленью и специями.'],
+      microwave:['Проколите батат вилкой, 8–10 мин при 800 Вт, переворачивая.','Разрежьте, начините коттеджем/тунцом/нутом, добавьте зелень и специи.'] }),
+  R('smoothie','Банановый смузи с йогуртом','שייק בננה ויוגורט','Banana-yogurt smoothie',5,['quick'],['blender'],
+    [{p:'banana',g:120},{p:'yogurt',g:200},{p:'tahini',g:10,opt:1}],
+    { blender:['Положите банан, йогурт (и тхину) в блендер.','Взбивайте 30–40 сек до однородности.'] }),
+  R('egg_toast','Тост с яйцом и сыром','טוסט עם ביצה וגבינה','Egg & cheese toast',10,['quick','home'],['airfryer','stove','oven'],
+    [{p:'bread',g:60},{p:'eggs',g:60},{p:['yellow_cheese','white_cheese'],g:30,opt:1},{p:'tomato',g:40,opt:1},{p:'oil',g:3}],
+    { airfryer:['Сделайте углубление в хлебе, поставьте в корзину, вбейте яйцо, добавьте сыр.','Аэрогриль 180°C — 7–8 мин. Подайте с помидором.'],
+      stove:['Обжарьте хлеб на масле с одной стороны, вбейте яйцо в углубление, добавьте сыр, накройте на 3–4 мин.'],
+      oven:['На противне: хлеб с углублением, яйцо, сыр. 190°C 10–12 мин.'] }),
+  R('fried_rice','Жареный рис с яйцом и овощами','אורז מוקפץ עם ביצה','Egg fried rice',20,['asian','quick'],['stove','multicooker'],
+    [{p:'rice',g:80},{p:'eggs',g:60},{p:['frozen','carrot','pepper'],g:80},{p:'soy',g:10},{p:'oil',g:8},{p:'spices',g:2}],
+    { stove:['Отварите рис (лучше с вечера и остудить).','Обжарьте овощи 4 мин, сдвиньте, вбейте яйца и перемешайте.','Добавьте рис и соевый соус, жарьте 3–4 мин.'],
+      multicooker:['Рис с водой — режим «Рис», затем режим «Жарка».','Обжарьте овощи и яйцо с маслом 5 мин, добавьте рис и соевый соус, перемешайте.'] }),
+  R('pb_pita','Пита с арахисовой пастой и бананом','פיתה עם חמאת בוטנים ובננה','Pita with peanut butter & banana',5,['quick'],['none'],
+    [{p:'pita',g:65},{p:'peanut',g:30},{p:'banana',g:100}],
+    { none:['Разрежьте питу, намажьте арахисовой пастой.','Добавьте ломтики банана.'] }),
+];
+
+/* ---------- логика ---------- */
+const DEFAULT_F = { budget:150, period:'day', people:1, store:'shufersal', have:[], basics:true,
+  equip:['stove'], allergies:[], custom:'', diet:[], styles:[], quick:false, protein:false, dislikes:'' };
+
+function norm(s){ return (s||'').toLowerCase().replace(/ё/g,'е'); }
+function splitList(s){ return norm(s).split(/[,;\n]/).map(x=>x.trim()).filter(Boolean); }
+function textMatch(p, text){
+  const t = norm(text).trim(); if(!t) return false;
+  if (p.kw.some(k => t.includes(norm(k)))) return true;
+  return t.length>=3 && [p.ru,p.en,p.he].some(n => norm(n).includes(t));
+}
+function allowed(p, f){
+  for (const a of f.allergies) { if (p.al.includes(a)) return false; if (a==='fish' && p.type==='fish') return false; }
+  if (f.diet.includes('vegan') && p.type!=='plant') return false;
+  if (f.diet.includes('vegetarian') && (p.type==='meat'||p.type==='fish')) return false;
+  const bad = splitList(f.dislikes).concat(splitList(f.custom));
+  if (bad.some(b => textMatch(p,b))) return false;
+  return true;
+}
+function resolve(r, f, have, withOpt, target){
+  const items=[], types=new Set();
+  for (const ing of r.ing){
+    const list = Array.isArray(ing.p)?ing.p:[ing.p];
+    const pid = list.find(id => allowed(PMAP[id], f));
+    if (!pid){ if (ing.opt) continue; return null; }
+    if (ing.opt && !withOpt && !have.has(pid)) continue;
+    items.push({pid,g:ing.g}); types.add(PMAP[pid].type);
+  }
+  if (f.diet.includes('kosher') && types.has('meat') && types.has('dairy')) return null;
+  return {items:scaleItems(items,target),types};
+}
+function makeRng(seed){ let a=(seed*7919+13)>>>0; return function(){ a|=0; a=a+0x6D2B79F5|0; let t=Math.imul(a^a>>>15,1|a); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; }; }
+function basket(sel, people, have, mult){
+  const need={};
+  for (const {rv,s} of sel) for (const it of rv.items) need[it.pid]=(need[it.pid]||0)+it.g*s*people;
+  const lines=[]; let total=0;
+  for (const pid in need){
+    const p=PMAP[pid];
+    if (have.has(pid)){ lines.push({pid,have:true,g:need[pid],packs:0,price:0}); continue; }
+    const packs=Math.max(1,Math.ceil(need[pid]/p.pack-1e-9));
+    const price=Math.round(packs*p.price*mult*10)/10;
+    total+=price; lines.push({pid,have:false,g:need[pid],packs,price});
+  }
+  return {lines,total:Math.round(total*10)/10};
+}
+
+function generate(input, seed, locks){
+  const f = Object.assign({}, DEFAULT_F, input);
+  locks = locks || {dishes:[],products:[]};
+  const rnd = makeRng(seed||1);
+  const budget = Number(f.budget)||0, people = Math.max(1,Number(f.people)||1);
+  const mult = (STORES[f.store]||STORES.shufersal).m;
+  const per = PERIODS[f.period]||PERIODS.day;
+  const sel = new Set(f.equip);
+  const have = new Set();
+  f.have.forEach(tx => PRODUCTS.forEach(p => { if (textMatch(p,tx)) have.add(p.id); }));
+  if (f.basics){ have.add('oil'); have.add('spices'); }
+
+  const pool=[];
+  for (const r of RECIPES){
+    const eq = r.eq.find(e => e==='none' || sel.has(e)); if(!eq) continue;
+    const tgt = per.meals===1?350:(BREAKFAST.includes(r.id)?450:650);
+    const lean = resolve(r,f,have,false,tgt); if(!lean) continue;
+    const full = resolve(r,f,have,true,tgt) || lean;
+    let prot=0, usedHave=0;
+    full.items.forEach(it => { prot += PMAP[it.pid].p*it.g/100; if (have.has(it.pid) && it.pid!=='oil' && it.pid!=='spices') usedHave++; });
+    let score = rnd()*2;
+    f.styles.forEach(s => { if (r.st.includes(s)) score+=3; });
+    if (f.quick) score += r.t<=20 ? 3 : (r.t>25 ? -1 : 0);
+    if (f.protein) score += prot/8;
+    score += usedHave*1.5;
+    pool.push({r,eq,full,lean,score,prot});
+  }
+  if (!pool.length) return {error:'norecipes'};
+
+  const mainsExist = pool.some(x=>!BREAKFAST.includes(x.r.id));
+  const T = per.meals;
+  const lockedIds = locks.dishes.filter(id => pool.some(x=>x.r.id===id));
+  const lockedP = locks.products.filter(pid => pool.some(x=>x.full.items.some(i=>i.pid===pid)));
+
+  function attempt(k,s){
+    k = Math.max(k, lockedIds.length);
+    const free = pool.filter(x => !lockedIds.includes(x.r.id));
+    let best=null;
+    for (let it=0; it<400; it++){
+      const chosen = pool.filter(x => lockedIds.includes(x.r.id));
+      const bag = free.slice();
+      while (chosen.length<k && bag.length){
+        const w = bag.map(x => Math.max(0.3,x.score+2));
+        let r = rnd()*w.reduce((a,b)=>a+b,0), i=0;
+        for (; i<w.length; i++){ r-=w[i]; if (r<=0) break; }
+        chosen.push(bag.splice(Math.min(i,bag.length-1),1)[0]);
+      }
+      if (!chosen.length) continue;
+      if (mainsExist){
+        const nb = chosen.filter(x=>BREAKFAST.includes(x.r.id)).length;
+        if (nb > (T===1?0:1) || nb===chosen.length) continue;
+      }
+      for (const ver of ['full','lean']){
+        const bk = basket(chosen.map(x=>({rv:x[ver],s})), people, have, mult);
+        if (bk.total <= budget+1e-9){
+          const pids = new Set(bk.lines.map(l=>l.pid));
+          const meets = lockedP.every(p=>pids.has(p));
+          const sc = chosen.reduce((a,x)=>a+x.score,0) + 2*(budget? bk.total/budget:0) + (meets?50:0);
+          if (!best || sc>best.sc) best={sc,chosen,ver,bk,k,s};
+          break;
+        }
+      }
+    }
+    return best;
+  }
+
+  const trials=[];
+  if (T===1) trials.push([2,1,1],[1,1,1]);
+  else for (let c=T;c>=1;c--) for (let k=Math.min(per.k,c);k>=1;k--){ const s=Math.ceil(c/k); if (s<=7) trials.push([k,s,Math.min(c,k*s)]); }
+  let plan=null, coverage=0;
+  for (const [k,s,c] of trials){ plan=attempt(k,s); if (plan){ coverage=c; break; } }
+
+  if (!plan){
+    let min=Infinity;
+    pool.forEach(x => { const b=basket([{rv:x.lean,s:1}],people,have,mult); if (b.total<min) min=b.total; });
+    return {error:'budget', min};
+  }
+  const dishes = plan.chosen.map(x => ({
+    id:x.r.id, meal:BREAKFAST.includes(x.r.id)?'b':'m', n:x.r.n, servings:plan.s, time:x.r.t, eq:x.eq,
+    steps:x.r.steps[x.eq] || Object.values(x.r.steps)[0],
+    kcal:Math.round(x[plan.ver].items.reduce((a,i)=>a+KCAL[i.pid]*i.g/100,0)),
+    protein:Math.round(x[plan.ver].items.reduce((a,i)=>a+PMAP[i.pid].p*i.g/100,0)),
+    pids:x[plan.ver].items.map(i=>i.pid),
+  }));
+  dishes.sort((a,b)=>(a.meal==='b'?0:1)-(b.meal==='b'?0:1));
+  const lines = plan.bk.lines.sort((a,b)=>(a.have-b.have)||(b.price-a.price));
+  return { dishes, lines, total:plan.bk.total, budget, left:Math.round((budget-plan.bk.total)*10)/10,
+    coverage, T, people, store:f.store };
+}
+const LLM_CONFIG = { endpoint:'', apiKey:'', model:'' };
+async function generateWithLLM(input, localPlan){
+  if (!LLM_CONFIG.endpoint) return localPlan;
+  try {
+    const r = await fetch(LLM_CONFIG.endpoint, { method:'POST',
+      headers:{'Content-Type':'application/json','Authorization':'Bearer '+LLM_CONFIG.apiKey},
+      body: JSON.stringify({ model:LLM_CONFIG.model, input, localPlan, products:PRODUCTS }) });
+    const data = await r.json();
+    return data && data.dishes && data.lines ? data : localPlan;
+  } catch(e){ return localPlan; }
+}
+/* ===== UI ===== */
+const { useState, useRef } = React;
+const h = (t,p,...c) => { if (p && p.class!==undefined){ p=Object.assign({},p,{className:p.class}); delete p.class; } return React.createElement(t,p,...c); };
+const html = htm.bind(h);
+
+const I18N = {
+ru:{ title:'Умная корзина', sub:'Меню и список покупок под ваш бюджет — для Израиля', m_b:'🌅 Завтрак', m_m:'🍽 Обед / ужин', budget:'Бюджет (₪)', period:'На какой срок',
+ p_meal:'1 приём пищи', p_day:'1 день', p_2days:'2 дня', p_3days:'3 дня', p_week:'Неделя', people:'Человек', store:'Магазин (цены)',
+ have:'Что уже есть дома', have_ph:'яйца, рис, макароны…', add:'Добавить', basics:'Масло, соль и специи есть',
+ equip:'Техника', airfryer:'Аэрогриль', stove:'Плита', oven:'Духовка', microwave:'Микроволновка', multicooker:'Мультиварка / рисоварка', blender:'Блендер', none:'Без готовки',
+ allergies:'Аллергии и ограничения', gluten:'Без глютена', lactose:'Без лактозы', nuts:'Без орехов', eggs:'Без яиц', fish:'Без рыбы',
+ custom:'Своя аллергия / непереносимость', custom_ph:'например: кунжут, соя',
+ diet:'Диета и религия', kosher:'Кашрут (мясное ≠ молочное)', vegetarian:'Вегетарианство', vegan:'Веганство', nopork:'Без свинины',
+ prefs:'Предпочтения', quick:'Быстро (до 15–20 мин)', protein:'Максимум белка / сытно', spicy:'Острое', asian:'Азиатское', med:'Средиземноморское', home:'Домашнее',
+ dislikes:'Не люблю / не предлагать', dislikes_ph:'лук, брокколи', go:'Собрать корзину и меню', example:'Заполнить тестовый пример',
+ regen:'Перегенерировать', copy:'Скопировать список покупок', copied:'Скопировано ✓', wa:'Открыть в WhatsApp',
+ receipt:'Чек / список покупок', total:'Итого', left:'Остаток', of:'из', athome:'Уже дома (не тратим бюджет)', menu:'План питания', servings:'порций', min:'мин',
+ protein_s:'белок ≈', lock_hint:'Закрепить — останется при перегенерации', cover:'Бюджета хватает на {c} из {t} приёмов пищи — вот что можно собрать.',
+ err_budget:'Бюджета не хватает даже на самый простой вариант. Минимум ≈ {m} ₪.', err_none:'Под ваши ограничения и технику не нашлось рецептов. Ослабьте фильтры или добавьте технику.',
+ steps_note:'', manual:'Выделите текст и скопируйте', close:'Закрыть', via:'через', prices:'Цены ориентировочные (Shufersal, Rami Levy, Victory, Yohananof, AM:PM) — проверяйте на полке.',
+ kcal:'ккал', g:'г', kg:'кг', pcs:'шт', list_title:'Список покупок', menu_title:'Меню', stub:'Для LLM-режима задайте LLM_CONFIG в коде (endpoint/apiKey) — приложение отправит параметры и получит план.' },
+he:{ title:'מה אוכלים בתקציב', sub:'זורקים תקציב, מקבלים סל ותפריט. בלי בלגן.', m_b:'🌅 ארוחת בוקר', m_m:'🍽 צהריים / ערב', budget:'תקציב (₪)', period:'לכמה זמן',
+ p_meal:'ארוחה אחת', p_day:'יום', p_2days:'יומיים', p_3days:'3 ימים', p_week:'שבוע', people:'מספר אנשים', store:'רשת (מחירים)',
+ have:'מה כבר יש בבית', have_ph:'ביצים, אורז, פסטה…', add:'הוספה', basics:'יש שמן, מלח ותבלינים',
+ equip:'ציוד בישול', airfryer:'איירפרייר', stove:'כיריים', oven:'תנור', microwave:'מיקרוגל', multicooker:'סיר לחץ / מבשלת אורז', blender:'בלנדר', none:'בלי בישול',
+ allergies:'אלרגיות והגבלות', gluten:'בלי גלוטן', lactose:'בלי לקטוז', nuts:'בלי אגוזים', eggs:'בלי ביצים', fish:'בלי דגים',
+ custom:'אלרגיה / אי־סבילות נוספת', custom_ph:'למשל: שומשום, סויה',
+ diet:'תזונה ודת', kosher:'כשרות (בשרי ≠ חלבי)', vegetarian:'צמחוני', vegan:'טבעוני', nopork:'בלי חזיר',
+ prefs:'העדפות', quick:'מהיר (עד 15–20 דק׳)', protein:'מקסימום חלבון / משביע', spicy:'חריף', asian:'אסייתי', med:'ים־תיכוני', home:'ביתי',
+ dislikes:'לא אוהב / לא להציע', dislikes_ph:'בצל, ברוקולי', go:'בנה סל ותפריט', example:'מלא דוגמה לבדיקה',
+ regen:'ייצור מחדש', copy:'העתק רשימת קניות', copied:'הועתק ✓', wa:'פתח בוואטסאפ',
+ receipt:'קבלה / רשימת קניות', total:'סה״כ', left:'נשאר', of:'מתוך', athome:'כבר בבית (לא על חשבון התקציב)', menu:'תכנית אוכל', servings:'מנות', min:'דק׳',
+ protein_s:'חלבון ≈', lock_hint:'נעל — יישאר בייצור מחדש', cover:'התקציב מספיק ל־{c} מתוך {t} ארוחות — הנה מה שאפשר להרכיב.',
+ err_budget:'התקציב לא מספיק אפילו לאפשרות הפשוטה ביותר. מינימום ≈ {m} ₪.', err_none:'לא נמצאו מתכונים מתאימים להגבלות ולציוד. הקלו על הסינון או הוסיפו ציוד.',
+ steps_note:'המתכונים כרגע ברוסית.', manual:'סמנו והעתיקו את הטקסט', close:'סגירה', via:'ברשת', prices:'המחירים משוערים (שופרסל, רמי לוי, ויקטורי, יוחננוף, AM:PM) — כדאי לבדוק על המדף.',
+ kcal:'קל׳', g:'ג׳', kg:'ק״ג', pcs:'יח׳', list_title:'רשימת קניות', menu_title:'תפריט', stub:'למצב LLM הגדירו LLM_CONFIG בקוד (endpoint/apiKey).' },
+en:{ title:'What to eat on a budget', sub:'Drop your budget, get a cart + menu. No cap.', m_b:'🌅 Breakfast', m_m:'🍽 Lunch / dinner', budget:'Budget (₪)', period:'For how long',
+ p_meal:'1 meal', p_day:'1 day', p_2days:'2 days', p_3days:'3 days', p_week:'Week', people:'People', store:'Store (prices)',
+ have:'Already at home', have_ph:'eggs, rice, pasta…', add:'Add', basics:'I have oil, salt & spices',
+ equip:'Equipment', airfryer:'Air fryer', stove:'Stovetop', oven:'Oven', microwave:'Microwave', multicooker:'Multicooker / rice cooker', blender:'Blender', none:'No cooking',
+ allergies:'Allergies & restrictions', gluten:'Gluten-free', lactose:'Lactose-free', nuts:'Nut-free', eggs:'Egg-free', fish:'Fish-free',
+ custom:'Other allergy / intolerance', custom_ph:'e.g. sesame, soy',
+ diet:'Diet & religion', kosher:'Kosher (no meat + dairy)', vegetarian:'Vegetarian', vegan:'Vegan', nopork:'No pork',
+ prefs:'Preferences', quick:'Quick (under 15–20 min)', protein:'High protein / filling', spicy:'Spicy', asian:'Asian', med:'Mediterranean', home:'Home-style',
+ dislikes:"Don't like / skip", dislikes_ph:'onion, broccoli', go:'Build basket & menu', example:'Fill test example',
+ regen:'Regenerate', copy:'Copy shopping list', copied:'Copied ✓', wa:'Open in WhatsApp',
+ receipt:'Receipt / shopping list', total:'Total', left:'Left', of:'of', athome:'Already at home (no budget spent)', menu:'Meal plan', servings:'servings', min:'min',
+ protein_s:'protein ≈', lock_hint:'Lock — stays when regenerating', cover:'Budget covers {c} of {t} meals — here is what you can get.',
+ err_budget:'Budget is not enough even for the simplest option. Minimum ≈ {m} ₪.', err_none:'No recipes match your restrictions and equipment. Relax filters or add equipment.',
+ steps_note:'Recipe steps are currently in Russian.', manual:'Select the text and copy it', close:'Close', via:'at', prices:'Prices are approximate (Shufersal, Rami Levy, Victory, Yohananof, AM:PM) — check on the shelf.',
+ kcal:'kcal', g:'g', kg:'kg', pcs:'pcs', list_title:'Shopping list', menu_title:'Menu', stub:'For LLM mode set LLM_CONFIG in the code (endpoint/apiKey).' },
+};
+const EXAMPLE = { budget:80, period:'2days', people:1, store:'shufersal', have:['рис','яйца'], basics:true, equip:['airfryer'],
+  allergies:['lactose'], custom:'', diet:[], styles:[], quick:false, protein:false, dislikes:'' };
+const fmt = n => (Math.round(n*10)/10).toString();
+const EQ = ['airfryer','stove','oven','microwave','multicooker','blender','none'];
+const ALG = ['gluten','lactose','nuts','eggs','fish'];
+const DIET = ['kosher','vegetarian','vegan','nopork'];
+const STY = ['spicy','asian','med','home'];
+const SUGG = ['eggs','rice','pasta','onion','potato','tahini','oil'];
+
+function qtyText(l, T){
+  const p = PMAP[l.pid];
+  if (l.have){ return p.piece ? Math.ceil(l.g/p.piece)+' '+T.pcs : (l.g>=1000? fmt(l.g/1000)+' '+T.kg : Math.round(l.g)+' '+T.g); }
+  const g = l.packs*p.pack;
+  if (p.piece) return Math.round(g/p.piece)+' '+T.pcs;
+  return g>=1000 ? fmt(g/1000)+' '+T.kg : g+' '+T.g;
+}
+function buildText(res, T, lang){
+  const rows = res.lines.filter(l=>!l.have).map(l => `• ${PMAP[l.pid][lang]} ${qtyText(l,T)} — ~${fmt(l.price)} ₪`);
+  return `🛒 ${T.list_title} (${STORES[res.store].n})\n${rows.join('\n')}\n\n${T.total}: ~${fmt(res.total)} ₪ ${T.of} ${fmt(res.budget)} ₪ · ${T.left}: ${fmt(res.left)} ₪\n\n🍽 ${T.menu_title}: ${res.dishes.map(d=>d.n[lang]+' ×'+d.servings).join(', ')}`;
+}
+
+function Chip({on,onClick,children,tone}){
+  const cls = on ? (tone==='orange' ? 'bg-[#ff7a2f] border-black text-black shadow-[2px_2px_0_0_#000]' : 'bg-[#c6ff3d] border-black text-black shadow-[2px_2px_0_0_#000]')
+                 : 'bg-white border-black text-black hover:bg-[#fff0b8]';
+  return html`<button type="button" aria-pressed=${on} onClick=${onClick} class=${'px-3 py-1.5 rounded-full border-2 text-sm font-bold transition active:translate-y-0.5 '+cls}>${children}</button>`;
+}
+function Card({title,children,className}){
+  return html`<section class=${'bg-white rounded-3xl border-2 border-black shadow-[5px_5px_0_0_#000] p-4 '+(className||'')}>
+    ${title && html`<h2 class="font-head inline-block bg-black text-[#c6ff3d] text-xs font-bold uppercase tracking-wider px-2.5 py-1 rounded-lg mb-3 -rotate-1">${title}</h2>`}${children}</section>`;
+}
+function Lock({on,onClick,title}){
+  return html`<button type="button" onClick=${onClick} title=${title} aria-pressed=${on}
+    class=${'w-8 h-8 rounded-full text-base flex items-center justify-center shrink-0 '+(on?'bg-[#ff7a2f] border-2 border-black':'border-2 border-transparent text-stone-400 hover:text-black')}>${on?'🔒':'🔓'}</button>`;
+}
+
+function App(){
+  const [lang,setLang] = useState('ru');
+  const T = I18N[lang];
+  const [f,setF] = useState(DEFAULT_F);
+  const [res,setRes] = useState(null);
+  const [seed,setSeed] = useState(1);
+  const [locks,setLocks] = useState({dishes:[],products:[]});
+  const [tag,setTag] = useState('');
+  const [copied,setCopied] = useState(false);
+  const [manual,setManual] = useState(null);
+  const resRef = useRef(null);
+
+  const upd = (k,v) => setF(o=>({...o,[k]:v}));
+  const toggle = (k,v) => setF(o=>({...o,[k]:o[k].includes(v)?o[k].filter(x=>x!==v):[...o[k],v]}));
+  const addTag = txt => { const t=(txt||'').trim(); if(t && !f.have.includes(t)) upd('have',[...f.have,t]); setTag(''); };
+  const lockToggle = (kind,id) => setLocks(o=>({...o,[kind]:o[kind].includes(id)?o[kind].filter(x=>x!==id):[...o[kind],id]}));
+
+  async function run(ff,sd,lk){
+    let plan = generate(ff,sd,lk);
+    plan = await generateWithLLM(ff,plan);
+    setRes(plan);
+    setTimeout(()=>{ if(resRef.current) resRef.current.scrollIntoView({behavior:'smooth',block:'start'}); },60);
+  }
+  const submit = e => { e.preventDefault(); run(f,seed,locks); };
+  const regen = () => { const s=seed+1; setSeed(s); run(f,s,locks); };
+  const fillExample = () => { const lk={dishes:[],products:[]}; setF(EXAMPLE); setLocks(lk); setSeed(1); run(EXAMPLE,1,lk); };
+  async function copyList(){
+    const txt = buildText(res,T,lang);
+    try { await navigator.clipboard.writeText(txt); setCopied(true); setTimeout(()=>setCopied(false),2000); }
+    catch(e){ setManual(txt); }
+  }
+  const input = 'w-full rounded-xl border-2 border-black bg-white px-3 py-2 text-base font-medium focus:outline-none focus:shadow-[3px_3px_0_0_#c6ff3d]';
+  const lbl = 'block text-sm font-bold text-black mb-1';
+  const pct = res && res.total!==undefined && res.budget ? Math.min(100,res.total/res.budget*100) : 0;
+
+  return html`<div dir=${lang==='he'?'rtl':'ltr'} class="min-h-screen bg-[#fff4d6] text-black font-body dots">
+  <div class="max-w-2xl mx-auto px-4 pb-28 pt-5">
+    <header class="flex items-start justify-between gap-3 mb-4">
+      <div><h1 class="font-head text-2xl sm:text-3xl font-black leading-tight">🛒 ${T.title}</h1><p class="text-sm font-medium mt-1">${T.sub}</p></div>
+      <div class="flex gap-1 shrink-0">${['ru','he','en'].map(l=>html`<button key=${l} onClick=${()=>setLang(l)}
+        class=${'px-2.5 py-1 rounded-lg text-xs font-bold border-2 '+(lang===l?'bg-black text-[#c6ff3d] border-black':'bg-white text-black border-black')}>${l.toUpperCase()}</button>`)}</div>
+    </header>
+
+    <form onSubmit=${submit} class="space-y-3">
+      <${Card}>
+        <div class="grid grid-cols-2 gap-3">
+          <div><label class=${lbl}>${T.budget}</label><input type="number" min="5" inputMode="decimal" class=${input} value=${f.budget} onInput=${e=>upd('budget',e.target.value)} /></div>
+          <div><label class=${lbl}>${T.people}</label>
+            <div class="flex items-center gap-2"><button type="button" class="w-10 h-10 rounded-xl bg-[#c6ff3d] border-2 border-black text-xl font-black" onClick=${()=>upd('people',Math.max(1,f.people-1))}>−</button>
+            <span class="w-8 text-center font-semibold">${f.people}</span>
+            <button type="button" class="w-10 h-10 rounded-xl bg-[#c6ff3d] border-2 border-black text-xl font-black" onClick=${()=>upd('people',Math.min(6,f.people+1))}>+</button></div></div>
+        </div>
+        <label class=${lbl+' mt-3'}>${T.period}</label>
+        <div class="flex flex-wrap gap-2">${Object.keys(PERIODS).map(k=>html`<${Chip} key=${k} on=${f.period===k} onClick=${()=>upd('period',k)}>${T['p_'+k]}<//>`)}</div>
+        <label class=${lbl+' mt-3'}>${T.store}</label>
+        <select class=${input} value=${f.store} onChange=${e=>upd('store',e.target.value)}>${Object.keys(STORES).map(k=>html`<option key=${k} value=${k}>${STORES[k].n}</option>`)}</select>
+      <//>
+
+      <${Card} title=${T.have}>
+        <div class="flex gap-2">
+          <input class=${input} placeholder=${T.have_ph} value=${tag} onInput=${e=>setTag(e.target.value)}
+            onKeyDown=${e=>{ if(e.key==='Enter'||e.key===','){ e.preventDefault(); addTag(tag);} }} />
+          <button type="button" onClick=${()=>addTag(tag)} class="px-4 rounded-xl bg-black text-[#c6ff3d] text-sm font-bold">${T.add}</button>
+        </div>
+        <div class="flex flex-wrap gap-2 mt-2">${f.have.map(h=>html`<span key=${h} class="inline-flex items-center gap-1 bg-[#c6ff3d] border-2 border-black text-black font-semibold rounded-full ps-3 pe-1 py-0.5 text-sm">${h}
+          <button type="button" aria-label="remove" class="w-5 h-5 rounded-full hover:bg-white" onClick=${()=>upd('have',f.have.filter(x=>x!==h))}>×</button></span>`)}</div>
+        <div class="flex flex-wrap gap-1.5 mt-2">${SUGG.map(id=>html`<button key=${id} type="button" onClick=${()=>addTag(PMAP[id][lang])} class="text-xs px-2 py-1 rounded-full border-2 border-dashed border-black text-black hover:bg-[#fff0b8]">+ ${PMAP[id][lang]}</button>`)}</div>
+        <label class="flex items-center gap-2 mt-3 text-sm"><input type="checkbox" checked=${f.basics} onChange=${e=>upd('basics',e.target.checked)} class="w-4 h-4 accent-black" /> ${T.basics}</label>
+      <//>
+
+      <${Card} title=${T.equip}>
+        <div class="flex flex-wrap gap-2">${EQ.map(k=>html`<${Chip} key=${k} on=${f.equip.includes(k)} onClick=${()=>toggle('equip',k)}>${T[k]}<//>`)}</div>
+      <//>
+
+      <${Card} title=${T.allergies}>
+        <div class="flex flex-wrap gap-2">${ALG.map(k=>html`<${Chip} key=${k} tone="orange" on=${f.allergies.includes(k)} onClick=${()=>toggle('allergies',k)}>${T[k]}<//>`)}</div>
+        <input class=${input+' mt-3'} placeholder=${T.custom+': '+T.custom_ph} value=${f.custom} onInput=${e=>upd('custom',e.target.value)} />
+        <h3 class="text-sm font-bold uppercase tracking-wide mt-4 mb-2">${T.diet}</h3>
+        <div class="flex flex-wrap gap-2">${DIET.map(k=>html`<${Chip} key=${k} on=${f.diet.includes(k)} onClick=${()=>toggle('diet',k)}>${T[k]}<//>`)}</div>
+      <//>
+
+      <${Card} title=${T.prefs}>
+        <div class="flex flex-wrap gap-2">
+          <${Chip} tone="orange" on=${f.quick} onClick=${()=>upd('quick',!f.quick)}>⚡ ${T.quick}<//>
+          <${Chip} tone="orange" on=${f.protein} onClick=${()=>upd('protein',!f.protein)}>💪 ${T.protein}<//>
+          ${STY.map(k=>html`<${Chip} key=${k} on=${f.styles.includes(k)} onClick=${()=>toggle('styles',k)}>${T[k]}<//>`)}
+        </div>
+        <label class=${lbl+' mt-3'}>${T.dislikes}</label>
+        <input class=${input} placeholder=${T.dislikes_ph} value=${f.dislikes} onInput=${e=>upd('dislikes',e.target.value)} />
+      <//>
+
+      <button type="button" onClick=${fillExample} class="w-full py-3 rounded-2xl border-2 border-black bg-[#ff8fd0] text-black font-bold shadow-[4px_4px_0_0_#000] active:translate-y-0.5">✨ ${T.example}</button>
+      <div class="fixed bottom-0 inset-x-0 p-3 bg-[#fff4d6] border-t-2 border-black z-10">
+        <button type="submit" class="font-head block w-full max-w-2xl mx-auto py-3 rounded-2xl bg-[#c6ff3d] border-2 border-black text-black font-black text-lg shadow-[4px_4px_0_0_#000] active:translate-y-0.5">🛒 ${T.go}</button>
+      </div>
+    </form>
+
+    <div ref=${resRef} class="mt-6 space-y-3 scroll-mt-4">
+      ${res && res.error==='budget' && html`<${Card} className="!bg-[#ffb36b] font-semibold">${T.err_budget.replace('{m}',fmt(res.min))}<//>`}
+      ${res && res.error==='norecipes' && html`<${Card} className="!bg-[#ffb36b] font-semibold">${T.err_none}<//>`}
+      ${res && !res.error && html`
+        <${Card}>
+          <div class="flex items-end justify-between">
+            <div><div class="text-xs font-semibold">${T.total} · ${STORES[res.store].n}</div><div class="font-head text-3xl font-black bg-[#c6ff3d] border-2 border-black rounded-xl px-2 inline-block">${fmt(res.total)} ₪</div></div>
+            <div class="text-end"><div class="text-xs font-semibold">${T.left} (${T.of} ${fmt(res.budget)} ₪)</div><div class="font-head text-2xl font-black text-[#ff5a00]">${fmt(res.left)} ₪</div></div>
+          </div>
+          <div class="h-4 rounded-full bg-white border-2 border-black mt-3 overflow-hidden"><div class="h-full bg-[#c6ff3d] border-e-2 border-black" style=${{width:pct+'%'}}></div></div>
+          ${res.coverage<res.T && html`<p class="mt-3 text-sm font-semibold bg-[#ffb36b] border-2 border-black rounded-lg p-2">${T.cover.replace('{c}',res.coverage).replace('{t}',res.T)}</p>`}
+        <//>
+
+        <${Card} title=${'🧾 '+T.receipt}>
+          <ul class="divide-y-2 divide-dashed divide-stone-300">${res.lines.filter(l=>!l.have).map(l=>html`<li key=${l.pid} class="flex items-center gap-2 py-2">
+            <${Lock} on=${locks.products.includes(l.pid)} title=${T.lock_hint} onClick=${()=>lockToggle('products',l.pid)} />
+            <div class="flex-1 min-w-0"><div class="font-medium truncate">${PMAP[l.pid][lang]}</div><div class="text-xs font-semibold">${qtyText(l,T)}</div></div>
+            <div class="font-semibold tabular-nums">~${fmt(l.price)} ₪</div></li>`)}</ul>
+          ${res.lines.some(l=>l.have) && html`<div class="mt-3 pt-3 border-t border-dashed border-stone-200">
+            <div class="text-xs text-stone-500 mb-1">🏠 ${T.athome}</div>
+            <div class="flex flex-wrap gap-1.5">${res.lines.filter(l=>l.have).map(l=>html`<span key=${l.pid} class="text-xs bg-white border border-black rounded-full px-2 py-1">${PMAP[l.pid][lang]}</span>`)}</div></div>`}
+          <div class="mt-4 flex flex-wrap gap-2">
+            <button type="button" onClick=${copyList} class="flex-1 min-w-[10rem] py-2.5 rounded-xl bg-black text-[#c6ff3d] text-sm font-bold">${copied?T.copied:'📋 '+T.copy}</button>
+            <a href=${'https://wa.me/?text='+encodeURIComponent(buildText(res,T,lang))} target="_blank" rel="noopener" class="flex-1 min-w-[10rem] py-2.5 rounded-xl border-2 border-black bg-white text-black text-sm font-bold text-center">💬 ${T.wa}</a>
+          </div>
+        <//>
+
+        <h2 class="font-head text-xl font-black pt-2">🍽 ${T.menu}</h2>
+        ${res.dishes.map(d=>html`<${Card} key=${d.id}>
+          <div class="flex items-start gap-2">
+            <${Lock} on=${locks.dishes.includes(d.id)} title=${T.lock_hint} onClick=${()=>lockToggle('dishes',d.id)} />
+            <div class="flex-1"><h3 class="font-head font-bold text-base leading-tight">${d.n[lang]}</h3>
+              <div class="flex flex-wrap gap-1.5 mt-1 text-xs">
+                <span class="bg-[#ff8fd0] border border-black font-bold rounded-full px-2 py-0.5">${d.meal==='b'?T.m_b:T.m_m}</span>
+                <span class="bg-[#c6ff3d] border border-black font-bold rounded-full px-2 py-0.5">${d.servings*res.people} ${T.servings}</span>
+                <span class="bg-[#ffb36b] border border-black font-bold rounded-full px-2 py-0.5">⏱ ${d.time} ${T.min}</span>
+                <span class="bg-white border border-black rounded-full px-2 py-0.5">${T[d.eq]}</span>
+                <span class="bg-white border border-black rounded-full px-2 py-0.5">≈ ${d.kcal} ${T.kcal}</span>
+                <span class="bg-white border border-black rounded-full px-2 py-0.5">${T.protein_s} ${d.protein} ${T.g}</span></div></div>
+          </div>
+          <ol class="mt-3 space-y-1.5 text-sm font-medium list-decimal ps-5" dir="ltr" style=${{textAlign: lang==='he'?'left':'start'}}>${d.steps.map((s,i)=>html`<li key=${i}>${s}</li>`)}</ol>
+          ${lang!=='ru' && html`<p class="text-xs text-stone-400 mt-2">${T.steps_note}</p>`}
+        <//>`)}
+        <button type="button" onClick=${regen} class="font-head w-full py-3 rounded-2xl bg-[#ff7a2f] border-2 border-black text-black font-black shadow-[4px_4px_0_0_#000] active:translate-y-0.5">🔄 ${T.regen}</button>
+      `}
+    </div>
+    <footer class="mt-8 text-xs text-stone-500 space-y-1"><p>${T.prices}</p><p>${T.stub}</p></footer>
+  </div>
+  ${manual && html`<div class="fixed inset-0 z-20 bg-black/40 flex items-center justify-center p-4"><div class="bg-white rounded-2xl p-4 w-full max-w-md">
+    <p class="text-sm mb-2">${T.manual}</p><textarea readOnly class="w-full h-48 border rounded-xl p-2 text-sm" onFocus=${e=>e.target.select()} value=${manual}></textarea>
+    <button class="mt-2 w-full py-2 rounded-xl bg-emerald-600 text-white" onClick=${()=>setManual(null)}>${T.close}</button></div></div>`}
+  </div>`;
+}
+ReactDOM.createRoot(document.getElementById('root')).render(html`<${App} />`);
+</script></body></html>
